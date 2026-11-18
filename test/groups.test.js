@@ -1,0 +1,122 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const bcrypt = require("bcrypt");
+
+const { openDatabase, migrate } = require("../src/data/database");
+const { getStudyGroups } = require("../src/services/groups.service");
+const { createApp } = require("../src/app");
+
+function prepareDatabase(databasePath) {
+  process.env.DATABASE_PATH = databasePath;
+  const database = openDatabase();
+  migrate(database);
+  database.prepare(`
+    INSERT INTO users (id, email, password_hash, name)
+    VALUES (?, ?, ?, ?)
+  `).run(1, "student@example.com", bcrypt.hashSync("student123", 12), "Seed Student");
+  database.close();
+}
+
+test("AC-5 signed-in member can see four seeded study groups", async (t) => {
+  const databasePath = path.join(process.cwd(), "groups-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  t.after(() => {
+    delete process.env.DATABASE_PATH;
+    fs.rmSync(databasePath, { force: true });
+  });
+
+  const database = openDatabase();
+  const insertCourse = database.prepare(`
+    INSERT INTO courses (id, course_name, description) VALUES (?, ?, ?)
+  `);
+  for (const [id, name] of [
+    [1, "Web Development"],
+    [2, "Algorithms"],
+  ]) {
+    insertCourse.run(id, name, `${name} description`);
+  }
+
+  const insertGroup = database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  const insertMember = database.prepare(`
+    INSERT INTO study_group_members (study_group_id, user_id) VALUES (?, ?)
+  `);
+  for (let id = 1; id <= 4; id += 1) {
+    insertGroup.run(id, `Group ${id}`, `Description ${id}`, id <= 2 ? 1 : 2, 1, 6);
+    insertMember.run(id, 1);
+  }
+  database.close();
+
+  const groups = getStudyGroups();
+  assert.equal(groups.length, 4);
+  assert.ok(groups.every((group) =>
+    group.name && group.description && group.owner_name && group.member_count === 1 && group.capacity,
+  ));
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+
+  const login = await fetch(`http://127.0.0.1:${port}/login`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "email=student%40example.com&password=student123",
+    redirect: "manual",
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  assert.equal(login.headers.get("location"), "/groups");
+
+  const page = await fetch(`http://127.0.0.1:${port}/groups`, {
+    headers: { cookie },
+  });
+  const html = await page.text();
+  assert.equal(page.status, 200);
+  for (let id = 1; id <= 4; id += 1) {
+    assert.match(html, new RegExp(`Group ${id}`));
+  }
+});
+
+test("AC-6 deleting a study group removes it from the list", () => {
+  const databasePath = path.join(process.cwd(), "delete-group-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (1, 'Temporary Group', 'Temporary description', 1, 1, 5)
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (2, 'Remaining Group', 'Remaining description', 1, 1, 5)
+  `).run();
+  database.close();
+
+  assert.equal(getStudyGroups().length, 2);
+
+  const deleteDatabase = openDatabase();
+  deleteDatabase.prepare("DELETE FROM study_groups WHERE id = 1").run();
+  deleteDatabase.close();
+
+  const remaining = getStudyGroups();
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].name, "Remaining Group");
+
+  delete process.env.DATABASE_PATH;
+  fs.rmSync(databasePath, { force: true });
+});
