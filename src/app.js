@@ -30,7 +30,7 @@ function createApp() {
   app.get("/my-groups", requireSignIn, (request, response) => {
     response.type("text").send("My groups screen");
   });
-  app.get("/group/:id", requireSignIn, (request, response) => {
+  app.get("/groups/:id", requireSignIn, (request, response) => {
     response.type("text").send(`Study group ${request.params.id}`);
   });
 
