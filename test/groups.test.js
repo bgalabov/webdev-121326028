@@ -7,6 +7,7 @@ const bcrypt = require("bcrypt");
 const { openDatabase, migrate } = require("../src/data/database");
 const {
   getStudyGroups,
+  getMyGroups,
   joinGroup,
   leaveGroup,
 } = require("../src/services/groups.service");
@@ -278,6 +279,45 @@ test("AC-11 joining or leaving a missing group returns 404 without changing memb
   assert.equal(memberships.length, 1);
   assert.equal(memberships[0].study_group_id, 1);
   assert.equal(memberships[0].user_id, 1);
+
+  delete process.env.DATABASE_PATH;
+  fs.rmSync(databasePath, { force: true });
+});
+
+test("AC-12 signed-in member sees owned and joined groups", () => {
+  const databasePath = path.join(process.cwd(), "my-groups-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO users (id, email, password_hash, name)
+    VALUES (2, 'other-owner@example.com', ?, 'Other Owner')
+  `).run(bcrypt.hashSync("other123", 12));
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  const insertGroup = database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (?, ?, ?, 1, ?, 5)
+  `);
+  insertGroup.run(1, "Owned Group", "Owned by student", 1);
+  insertGroup.run(2, "Joined Group", "Joined by student", 2);
+  insertGroup.run(3, "Unrelated Group", "Not accessible to student", 2);
+  database.prepare(`
+    INSERT INTO study_group_members (study_group_id, user_id)
+    VALUES (2, 1)
+  `).run();
+  database.close();
+
+  const groups = getMyGroups(1);
+  assert.deepEqual(groups.map((group) => group.id), [1, 2]);
+  assert.ok(groups.every((group) =>
+    group.name && group.description && group.owner_name &&
+    Number.isInteger(group.member_count) && group.capacity,
+  ));
 
   delete process.env.DATABASE_PATH;
   fs.rmSync(databasePath, { force: true });

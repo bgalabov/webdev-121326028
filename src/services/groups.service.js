@@ -1,5 +1,6 @@
 const {
   listStudyGroups,
+  listMyStudyGroups,
   getStudyGroupCapacity,
   addStudyGroupMember,
   isStudyGroupMember,
@@ -8,6 +9,10 @@ const {
 
 function getStudyGroups() {
   return listStudyGroups();
+}
+
+function getMyGroups(userId) {
+  return listMyStudyGroups(userId);
 }
 
 function joinGroup(studyGroupId, userId) {
@@ -56,4 +61,4 @@ function leaveGroup(studyGroupId, userId) {
   removeStudyGroupMember(studyGroupId, userId);
 }
 
-module.exports = { getStudyGroups, joinGroup, leaveGroup };
+module.exports = { getStudyGroups, getMyGroups, joinGroup, leaveGroup };
