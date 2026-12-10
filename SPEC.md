@@ -76,22 +76,26 @@ The checklist is in `docs/UI.md`.
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
      test('AC-3 a booking that overlaps another is refused with 409', ...).
      Say who acts, what they see, and what must be true in the database. -->
-- [AC-2] A signed-in member who opens `/groups` can see list of study groups, each with it's name, description, owner name, member count, capacity, `Join` button for public groups, `Request to Join` button for private groups and a sign out button.
-- [AC-3] A signed-in member opens `/my-groups` can see the study groups which he owns, the ones he is member of and future study sessions for all of them.
-- [AC-4] A signed-in member opens `/groups/{id}` without being member of the particular study group with that `{id}`, is refused with 403.
-- [AC-7] A student opens `/my-groups`, leaves a group he is member of and the database row that maps his account to the study group is removed. The group no longer appears in `/my-groups`.
+- [AC-2] A signed-in member opens `/groups` can see list of study groups, each with it's name, description, owner name, member count, capacity.
+- [AC-3] A student opens `/groups`. He can see a `Join` button for public groups, `Request to Join` button for private groups.
+- [AC-4] A student who tries to join a group with full capacity gets 409. No new record in the `study_group_members` table.
+- [AC-7] A student who tries to join a group he is already member of, gets 409. No new record in the `study_group_members` table.
 - [AC-8] Signing in with Google using an address that already has a password account signs into that account: no second row appears in `users`.
-- [AC-9] A student opens `/groups` and clicks the `Join` button on a public group makes him a member of the particular group.
-- [AC-10] A student opens `/groups` and clicks the `Request to Join` button on a private group. Then he has to enter a message, asking the group owner to accept his request.
-- [AC-11] A student opens `/groups` and the buttons `Join` and `Request to Join` are inactive and have labeles `You are already a member of this group` for the groups he is already member of.
-- [AC-12] A student opens `/my-groups` and there he sees two lists - groups that he owns and group he is member of. Each group title has a link to `/groups/{id}`, which shows Group Details screen: List of members and list of past and upcoming study sessions.
-- [AC-13] A student opens `/groups/{id}` screen and sees `Leave Group` button in case he is a member of the study group, but not owner. Clicking on the `Leave Group` button removes the student membership from the group, after a confirmation.
-- [AC-14] A student opens `/group/{id}` of a study group he owns can see a list of requests to join the group, in case the study group is private.
+- [AC-9] A student who tries to join a group he already owns, gets 409. No new record in the `study_group_members` table.
+- [AC-10] A student tries to leave a group he owns, gets 409. He is still owner of the group.
+- [AC-11] A student who tries to join or leave a group with `{id}`, which does not exist, gets 404. No change in the `study_group_members` table.
+- [AC-12] A signed-in member opens `/my-groups` can see the study groups which he owns, the ones he is member of.
+- [AC-13] A signed-in member opens `/groups/{id}` without being member of the particular study group with that `{id}`, is refused with 403.
+- [AC-14] Each group in `/my-groups` has a link to `/groups/{id}`
+- [AC-15] In `/my-groups`, a `Leave Group` button is visible in case the student is not the owner of the group.
+- [AC-16] Clicking the `Leave Group` button removes removes student's membership from the group and the record for the particular group and student is deleted from `study_group_members`.
+
 
 ### Slice 1: sign-in and the study group list
 - [AC-1] A visitor who opens `/groups`, `/groups/{id}` or `/my-groups` without signing in lands on `/login` instead.
 - [AC-5] After signing with a seeded account, `/groups` shows the four seeded study groups, each with it's name, description, owner name, member count and capacity.
 - [AC-6] Deleting one study group row in the database and reloading `/groups` removes that group from the screen.
+
 
 
 ## Traceability
