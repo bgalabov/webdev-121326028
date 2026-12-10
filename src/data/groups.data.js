@@ -33,6 +33,7 @@ function listMyStudyGroups(userId) {
       study_groups.id,
       study_groups.name,
       study_groups.description,
+      study_groups.owner_id,
       users.name AS owner_name,
       study_groups.capacity,
       COUNT(study_group_members.user_id) AS member_count
@@ -50,6 +51,7 @@ function listMyStudyGroups(userId) {
       study_groups.id,
       study_groups.name,
       study_groups.description,
+      study_groups.owner_id,
       users.name,
       study_groups.capacity
     ORDER BY study_groups.id

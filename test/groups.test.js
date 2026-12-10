@@ -378,6 +378,60 @@ test("AC-14 each group in my groups links to its details", async (t) => {
   assert.match(html, /href="\/groups\/2"/);
 });
 
+test("AC-15 Leave Group is shown only for groups the student does not own", async (t) => {
+  const databasePath = path.join(process.cwd(), "my-groups-leave-button-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  t.after(() => {
+    delete process.env.DATABASE_PATH;
+    fs.rmSync(databasePath, { force: true });
+  });
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO users (id, email, password_hash, name)
+    VALUES (2, 'other-owner@example.com', ?, 'Other Owner')
+  `).run(bcrypt.hashSync("other123", 12));
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  const insertGroup = database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (?, ?, ?, 1, ?, 5)
+  `);
+  insertGroup.run(1, "Owned Group", "Owned by student", 1);
+  insertGroup.run(2, "Joined Group", "Joined by student", 2);
+  database.prepare(`
+    INSERT INTO study_group_members (study_group_id, user_id)
+    VALUES (2, 1)
+  `).run();
+  database.close();
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const login = await fetch(`http://127.0.0.1:${port}/login`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "email=student%40example.com&password=student123",
+    redirect: "manual",
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+
+  const response = await fetch(`http://127.0.0.1:${port}/my-groups`, {
+    headers: { cookie },
+  });
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /action="\/groups\/2\/leave"[^>]*>[\s\S]*?<button[^>]*>Leave Group<\/button>/);
+  assert.doesNotMatch(html, /action="\/groups\/1\/leave"/);
+});
+
 test("AC-13 non-member cannot access study group details", () => {
   const databasePath = path.join(process.cwd(), "group-details-auth-test.tmp");
   fs.rmSync(databasePath, { force: true });

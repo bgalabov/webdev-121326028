@@ -43,13 +43,17 @@ function groupsPage(groups) {
 </html>`;
 }
 
-function myGroupsPage(groups) {
+function myGroupsPage(groups, userId) {
   const cards = groups.map((group) => `
     <article>
       <h2><a href="/groups/${group.id}">${escapeHtml(group.name)}</a></h2>
       <p>${escapeHtml(group.description)}</p>
       <p>Owner: ${escapeHtml(group.owner_name)}</p>
       <p>${group.member_count} / ${group.capacity} members</p>
+      ${group.owner_id === userId ? "" : `
+      <form method="post" action="/groups/${group.id}/leave">
+        <button type="submit">Leave Group</button>
+      </form>`}
     </article>
   `).join("");
 
@@ -82,7 +86,8 @@ router.get("/groups", (request, response, next) => {
 
 router.get("/my-groups", (request, response, next) => {
   try {
-    response.type("html").send(myGroupsPage(getMyGroups(request.session.user.id)));
+    const userId = request.session.user.id;
+    response.type("html").send(myGroupsPage(getMyGroups(userId), userId));
   } catch (error) {
     next(error);
   }
