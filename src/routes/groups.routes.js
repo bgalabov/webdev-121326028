@@ -1,5 +1,8 @@
 const express = require("express");
-const { getStudyGroups } = require("../services/groups.service");
+const {
+  getStudyGroups,
+  getMyGroups,
+} = require("../services/groups.service");
 
 const router = express.Router();
 
@@ -40,9 +43,46 @@ function groupsPage(groups) {
 </html>`;
 }
 
+function myGroupsPage(groups) {
+  const cards = groups.map((group) => `
+    <article>
+      <h2><a href="/groups/${group.id}">${escapeHtml(group.name)}</a></h2>
+      <p>${escapeHtml(group.description)}</p>
+      <p>Owner: ${escapeHtml(group.owner_name)}</p>
+      <p>${group.member_count} / ${group.capacity} members</p>
+    </article>
+  `).join("");
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Groups</title>
+  </head>
+  <body>
+    <main>
+      <h1>My Groups</h1>
+      ${cards || "<p>You have not joined or created any study groups yet.</p>"}
+      <form method="post" action="/logout">
+        <button type="submit">Sign out</button>
+      </form>
+    </main>
+  </body>
+</html>`;
+}
+
 router.get("/groups", (request, response, next) => {
   try {
     response.type("html").send(groupsPage(getStudyGroups()));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/my-groups", (request, response, next) => {
+  try {
+    response.type("html").send(myGroupsPage(getMyGroups(request.session.user.id)));
   } catch (error) {
     next(error);
   }

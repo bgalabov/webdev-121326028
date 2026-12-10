@@ -26,10 +26,8 @@ function createApp() {
   app.use(authRoutes);
 
   app.use("/groups", requireSignIn);
+  app.use("/my-groups", requireSignIn);
   app.use(groupsRoutes);
-  app.get("/my-groups", requireSignIn, (request, response) => {
-    response.type("text").send("My groups screen");
-  });
   app.get("/groups/:id", requireSignIn, (request, response) => {
     response.type("text").send(`Study group ${request.params.id}`);
   });
