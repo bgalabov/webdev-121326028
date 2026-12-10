@@ -3,6 +3,7 @@ const {
   getStudyGroupCapacity,
   addStudyGroupMember,
   isStudyGroupMember,
+  removeStudyGroupMember,
 } = require("../data/groups.data");
 
 function getStudyGroups() {
@@ -38,4 +39,21 @@ function joinGroup(studyGroupId, userId) {
   addStudyGroupMember(studyGroupId, userId);
 }
 
-module.exports = { getStudyGroups, joinGroup };
+function leaveGroup(studyGroupId, userId) {
+  const group = getStudyGroupCapacity(studyGroupId);
+  if (!group) {
+    const error = new Error("Study group not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (group.owner_id === userId) {
+    const error = new Error("Study group owners cannot leave their own group.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  removeStudyGroupMember(studyGroupId, userId);
+}
+
+module.exports = { getStudyGroups, joinGroup, leaveGroup };

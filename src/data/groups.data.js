@@ -65,9 +65,20 @@ function isStudyGroupMember(studyGroupId, userId) {
   return Boolean(membership);
 }
 
+function removeStudyGroupMember(studyGroupId, userId) {
+  const database = openDatabase();
+  const result = database.prepare(`
+    DELETE FROM study_group_members
+    WHERE study_group_id = ? AND user_id = ?
+  `).run(studyGroupId, userId);
+  database.close();
+  return result.changes === 1;
+}
+
 module.exports = {
   listStudyGroups,
   getStudyGroupCapacity,
   addStudyGroupMember,
   isStudyGroupMember,
+  removeStudyGroupMember,
 };

@@ -5,7 +5,11 @@ const fs = require("node:fs");
 const bcrypt = require("bcrypt");
 
 const { openDatabase, migrate } = require("../src/data/database");
-const { getStudyGroups, joinGroup } = require("../src/services/groups.service");
+const {
+  getStudyGroups,
+  joinGroup,
+  leaveGroup,
+} = require("../src/services/groups.service");
 const { createApp } = require("../src/app");
 
 function prepareDatabase(databasePath) {
@@ -198,6 +202,39 @@ test("AC-9 joining a group already owned is refused with 409", () => {
   `).get();
   verifyDatabase.close();
   assert.equal(member, undefined);
+
+  delete process.env.DATABASE_PATH;
+  fs.rmSync(databasePath, { force: true });
+});
+
+test("AC-10 leaving a group already owned is refused with 409", () => {
+  const databasePath = path.join(process.cwd(), "owner-leave-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (1, 'Owned Group', 'Owner cannot leave', 1, 1, 5)
+  `).run();
+  database.close();
+
+  assert.throws(
+    () => leaveGroup(1, 1),
+    (error) => error.statusCode === 409,
+  );
+
+  const verifyDatabase = openDatabase();
+  const ownerId = verifyDatabase.prepare(`
+    SELECT owner_id FROM study_groups WHERE id = 1
+  `).get().owner_id;
+  verifyDatabase.close();
+  assert.equal(ownerId, 1);
 
   delete process.env.DATABASE_PATH;
   fs.rmSync(databasePath, { force: true });
