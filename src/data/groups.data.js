@@ -31,6 +31,7 @@ function getStudyGroupCapacity(studyGroupId) {
   const group = database.prepare(`
     SELECT
       study_groups.id,
+      study_groups.owner_id,
       study_groups.capacity,
       COUNT(study_group_members.user_id) AS member_count
     FROM study_groups

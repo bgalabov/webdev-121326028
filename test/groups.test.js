@@ -169,6 +169,40 @@ test("AC-7 joining a group already joined is refused with 409", () => {
   fs.rmSync(databasePath, { force: true });
 });
 
+test("AC-9 joining a group already owned is refused with 409", () => {
+  const databasePath = path.join(process.cwd(), "owner-join-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (1, 'Owned Group', 'Owner cannot join', 1, 1, 5)
+  `).run();
+  database.close();
+
+  assert.throws(
+    () => joinGroup(1, 1),
+    (error) => error.statusCode === 409,
+  );
+
+  const verifyDatabase = openDatabase();
+  const member = verifyDatabase.prepare(`
+    SELECT 1 FROM study_group_members
+    WHERE study_group_id = 1 AND user_id = 1
+  `).get();
+  verifyDatabase.close();
+  assert.equal(member, undefined);
+
+  delete process.env.DATABASE_PATH;
+  fs.rmSync(databasePath, { force: true });
+});
+
 test("AC-6 deleting a study group removes it from the list", () => {
   const databasePath = path.join(process.cwd(), "delete-group-test.tmp");
   fs.rmSync(databasePath, { force: true });

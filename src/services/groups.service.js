@@ -17,6 +17,12 @@ function joinGroup(studyGroupId, userId) {
     throw error;
   }
 
+  if (group.owner_id === userId) {
+    const error = new Error("Study group owners cannot join their own group.");
+    error.statusCode = 409;
+    throw error;
+  }
+
   if (isStudyGroupMember(studyGroupId, userId)) {
     const error = new Error("Student is already a member of this study group.");
     error.statusCode = 409;
