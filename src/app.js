@@ -34,7 +34,10 @@ function createApp() {
 
   app.use((error, request, response, next) => {
     console.error(error);
-    response.status(500).type("text").send("The sign-in service could not complete the request.");
+    const statusCode = [403, 404, 409].includes(error.statusCode)
+      ? error.statusCode
+      : 500;
+    response.status(statusCode).type("text").send("The request could not be completed.");
   });
 
   return app;

@@ -432,6 +432,66 @@ test("AC-15 Leave Group is shown only for groups the student does not own", asyn
   assert.doesNotMatch(html, /action="\/groups\/1\/leave"/);
 });
 
+test("AC-16 leaving a group deletes the student's membership", async (t) => {
+  const databasePath = path.join(process.cwd(), "leave-group-route-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  t.after(() => {
+    delete process.env.DATABASE_PATH;
+    fs.rmSync(databasePath, { force: true });
+  });
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO users (id, email, password_hash, name)
+    VALUES (2, 'other-owner@example.com', ?, 'Other Owner')
+  `).run(bcrypt.hashSync("other123", 12));
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (1, 'Joined Group', 'Student can leave', 1, 2, 5)
+  `).run();
+  database.prepare(`
+    INSERT INTO study_group_members (study_group_id, user_id)
+    VALUES (1, 1)
+  `).run();
+  database.close();
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const login = await fetch(`http://127.0.0.1:${port}/login`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "email=student%40example.com&password=student123",
+    redirect: "manual",
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+
+  const response = await fetch(`http://127.0.0.1:${port}/groups/1/leave`, {
+    method: "POST",
+    headers: { cookie },
+    redirect: "manual",
+  });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("location"), "/my-groups");
+
+  const verifyDatabase = openDatabase();
+  const membership = verifyDatabase.prepare(`
+    SELECT 1 FROM study_group_members
+    WHERE study_group_id = 1 AND user_id = 1
+  `).get();
+  verifyDatabase.close();
+  assert.equal(membership, undefined);
+});
+
 test("AC-13 non-member cannot access study group details", () => {
   const databasePath = path.join(process.cwd(), "group-details-auth-test.tmp");
   fs.rmSync(databasePath, { force: true });
