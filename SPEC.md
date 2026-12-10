@@ -76,11 +76,20 @@ The checklist is in `docs/UI.md`.
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
      test('AC-3 a booking that overlaps another is refused with 409', ...).
      Say who acts, what they see, and what must be true in the database. -->
+- [AC-8] Signing in with Google using an address that already has a password account signs into that account: no second row appears in `users`.
+
+
+
+### Slice 1: sign-in and the study group list
+- [AC-1] A visitor who opens `/groups`, `/groups/{id}` or `/my-groups` without signing in lands on `/login` instead.
+- [AC-5] After signing with a seeded account, `/groups` shows the four seeded study groups, each with it's name, description, owner name, member count and capacity.
+- [AC-6] Deleting one study group row in the database and reloading `/groups` removes that group from the screen.
+
+### Slice 2: Joining, Leaving and Listing "my groups"
 - [AC-2] A signed-in member opens `/groups` can see list of study groups, each with it's name, description, owner name, member count, capacity.
 - [AC-3] A student opens `/groups`. He can see a `Join` button for public groups, `Request to Join` button for private groups.
 - [AC-4] A student who tries to join a group with full capacity gets 409. No new record in the `study_group_members` table.
 - [AC-7] A student who tries to join a group he is already member of, gets 409. No new record in the `study_group_members` table.
-- [AC-8] Signing in with Google using an address that already has a password account signs into that account: no second row appears in `users`.
 - [AC-9] A student who tries to join a group he already owns, gets 409. No new record in the `study_group_members` table.
 - [AC-10] A student tries to leave a group he owns, gets 409. He is still owner of the group.
 - [AC-11] A student who tries to join or leave a group with `{id}`, which does not exist, gets 404. No change in the `study_group_members` table.
@@ -89,12 +98,7 @@ The checklist is in `docs/UI.md`.
 - [AC-14] Each group in `/my-groups` has a link to `/groups/{id}`
 - [AC-15] In `/my-groups`, a `Leave Group` button is visible in case the student is not the owner of the group.
 - [AC-16] Clicking the `Leave Group` button removes removes student's membership from the group and the record for the particular group and student is deleted from `study_group_members`.
-
-
-### Slice 1: sign-in and the study group list
-- [AC-1] A visitor who opens `/groups`, `/groups/{id}` or `/my-groups` without signing in lands on `/login` instead.
-- [AC-5] After signing with a seeded account, `/groups` shows the four seeded study groups, each with it's name, description, owner name, member count and capacity.
-- [AC-6] Deleting one study group row in the database and reloading `/groups` removes that group from the screen.
+- [AC-17] A visitor who opens `/my-groups` without signing lands on `/login`.
 
 
 
