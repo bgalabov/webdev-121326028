@@ -9,6 +9,7 @@ function listStudyGroups() {
       study_groups.description,
       users.name AS owner_name,
       study_groups.capacity,
+      study_groups.is_private,
       COUNT(study_group_members.user_id) AS member_count
     FROM study_groups
     JOIN users ON users.id = study_groups.owner_id
@@ -19,7 +20,8 @@ function listStudyGroups() {
       study_groups.name,
       study_groups.description,
       users.name,
-      study_groups.capacity
+      study_groups.capacity,
+      study_groups.is_private
     ORDER BY study_groups.id
   `).all();
   database.close();

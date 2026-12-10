@@ -141,6 +141,53 @@ test("AC-2 signed-in member sees groups with their details", async (t) => {
   assert.match(html, /1 \/ 6 members/);
 });
 
+test("AC-3 public groups show Join and private groups show Request to Join", async (t) => {
+  const databasePath = path.join(process.cwd(), "group-join-buttons-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  t.after(() => {
+    delete process.env.DATABASE_PATH;
+    fs.rmSync(databasePath, { force: true });
+  });
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity, is_private)
+    VALUES
+      (1, 'Public Group', 'Open to all students', 1, 1, 5, 0),
+      (2, 'Private Group', 'Approval required', 1, 1, 5, 1)
+  `).run();
+  database.close();
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const login = await fetch(`http://127.0.0.1:${port}/login`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "email=student%40example.com&password=student123",
+    redirect: "manual",
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+
+  const response = await fetch(`http://127.0.0.1:${port}/groups`, {
+    headers: { cookie },
+  });
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /action="\/groups\/1\/join"[^>]*>[\s\S]*?<button[^>]*>Join<\/button>/);
+  assert.match(html, /<h2>Private Group<\/h2>[\s\S]*?<button[^>]*>Request to Join<\/button>/);
+  assert.doesNotMatch(html, /action="\/groups\/2\/join"/);
+});
+
 test("AC-4 joining a full group is refused with 409", () => {
   const databasePath = path.join(process.cwd(), "full-group-test.tmp");
   fs.rmSync(databasePath, { force: true });

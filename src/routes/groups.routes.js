@@ -22,6 +22,11 @@ function groupsPage(groups) {
       <p>${escapeHtml(group.description)}</p>
       <p>Owner: ${escapeHtml(group.owner_name)}</p>
       <p>${group.member_count} / ${group.capacity} members</p>
+      ${group.is_private
+    ? `<button type="button">Request to Join</button>`
+    : `<form method="post" action="/groups/${group.id}/join">
+        <button type="submit">Join</button>
+      </form>`}
     </article>
   `).join("");
 
