@@ -240,6 +240,49 @@ test("AC-10 leaving a group already owned is refused with 409", () => {
   fs.rmSync(databasePath, { force: true });
 });
 
+test("AC-11 joining or leaving a missing group returns 404 without changing memberships", () => {
+  const databasePath = path.join(process.cwd(), "missing-group-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (1, 'Existing Group', 'Membership must remain unchanged', 1, 1, 5)
+  `).run();
+  database.prepare(`
+    INSERT INTO study_group_members (study_group_id, user_id)
+    VALUES (1, 1)
+  `).run();
+  database.close();
+
+  assert.throws(
+    () => joinGroup(999, 1),
+    (error) => error.statusCode === 404,
+  );
+  assert.throws(
+    () => leaveGroup(999, 1),
+    (error) => error.statusCode === 404,
+  );
+
+  const verifyDatabase = openDatabase();
+  const memberships = verifyDatabase.prepare(`
+    SELECT study_group_id, user_id FROM study_group_members
+  `).all();
+  verifyDatabase.close();
+  assert.equal(memberships.length, 1);
+  assert.equal(memberships[0].study_group_id, 1);
+  assert.equal(memberships[0].user_id, 1);
+
+  delete process.env.DATABASE_PATH;
+  fs.rmSync(databasePath, { force: true });
+});
+
 test("AC-6 deleting a study group removes it from the list", () => {
   const databasePath = path.join(process.cwd(), "delete-group-test.tmp");
   fs.rmSync(databasePath, { force: true });
