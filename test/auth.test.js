@@ -42,7 +42,7 @@ test("AC-1 protected paths redirect to /login without a session", async (t) => {
   t.after(() => server.close());
 
   const { port } = server.address();
-  for (const protectedPath of ["/groups", "/group/1", "/my-groups"]) {
+  for (const protectedPath of ["/groups", "/groups/1", "/my-groups"]) {
     const response = await fetch(`http://127.0.0.1:${port}${protectedPath}`, {
       redirect: "manual",
     });

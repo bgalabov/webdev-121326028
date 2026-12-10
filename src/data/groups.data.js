@@ -26,4 +26,31 @@ function listStudyGroups() {
   return groups;
 }
 
-module.exports = { listStudyGroups };
+function getStudyGroupCapacity(studyGroupId) {
+  const database = openDatabase();
+  const group = database.prepare(`
+    SELECT
+      study_groups.id,
+      study_groups.capacity,
+      COUNT(study_group_members.user_id) AS member_count
+    FROM study_groups
+    LEFT JOIN study_group_members
+      ON study_group_members.study_group_id = study_groups.id
+    WHERE study_groups.id = ?
+    GROUP BY study_groups.id, study_groups.capacity
+  `).get(studyGroupId);
+  database.close();
+  return group;
+}
+
+function addStudyGroupMember(studyGroupId, userId) {
+  const database = openDatabase();
+  const result = database.prepare(`
+    INSERT INTO study_group_members (study_group_id, user_id)
+    VALUES (?, ?)
+  `).run(studyGroupId, userId);
+  database.close();
+  return result.changes === 1;
+}
+
+module.exports = { listStudyGroups, getStudyGroupCapacity, addStudyGroupMember };

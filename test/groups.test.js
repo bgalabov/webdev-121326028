@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const bcrypt = require("bcrypt");
 
 const { openDatabase, migrate } = require("../src/data/database");
-const { getStudyGroups } = require("../src/services/groups.service");
+const { getStudyGroups, joinGroup } = require("../src/services/groups.service");
 const { createApp } = require("../src/app");
 
 function prepareDatabase(databasePath) {
@@ -83,6 +83,48 @@ test("AC-5 signed-in member can see four seeded study groups", async (t) => {
   for (let id = 1; id <= 4; id += 1) {
     assert.match(html, new RegExp(`Group ${id}`));
   }
+});
+
+test("AC-4 joining a full group is refused with 409", () => {
+  const databasePath = path.join(process.cwd(), "full-group-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO users (id, email, password_hash, name)
+    VALUES (2, 'other@example.com', ?, 'Other Student')
+  `).run(bcrypt.hashSync("other123", 12));
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (1, 'Full Group', 'No capacity remains', 1, 1, 1)
+  `).run();
+  database.prepare(`
+    INSERT INTO study_group_members (study_group_id, user_id)
+    VALUES (1, 1)
+  `).run();
+  database.close();
+
+  assert.throws(
+    () => joinGroup(1, 2),
+    (error) => error.statusCode === 409,
+  );
+
+  const verifyDatabase = openDatabase();
+  const member = verifyDatabase.prepare(`
+    SELECT 1 FROM study_group_members
+    WHERE study_group_id = 1 AND user_id = 2
+  `).get();
+  verifyDatabase.close();
+  assert.equal(member, undefined);
+
+  delete process.env.DATABASE_PATH;
+  fs.rmSync(databasePath, { force: true });
 });
 
 test("AC-6 deleting a study group removes it from the list", () => {
