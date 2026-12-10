@@ -99,12 +99,17 @@ function getStudyGroupCapacity(studyGroupId) {
       study_groups.id,
       study_groups.owner_id,
       study_groups.capacity,
+      study_groups.is_private,
       COUNT(study_group_members.user_id) AS member_count
     FROM study_groups
     LEFT JOIN study_group_members
       ON study_group_members.study_group_id = study_groups.id
     WHERE study_groups.id = ?
-    GROUP BY study_groups.id, study_groups.capacity
+    GROUP BY
+      study_groups.id,
+      study_groups.owner_id,
+      study_groups.capacity,
+      study_groups.is_private
   `).get(studyGroupId);
   database.close();
   return group;

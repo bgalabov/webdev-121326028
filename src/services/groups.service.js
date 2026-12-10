@@ -47,6 +47,12 @@ function joinGroup(studyGroupId, userId) {
     throw error;
   }
 
+  if (group.is_private) {
+    const error = new Error("Private study groups require owner approval.");
+    error.statusCode = 409;
+    throw error;
+  }
+
   if (isStudyGroupMember(studyGroupId, userId)) {
     const error = new Error("Student is already a member of this study group.");
     error.statusCode = 409;

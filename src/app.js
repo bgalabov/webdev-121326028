@@ -33,10 +33,10 @@ function createApp() {
   });
 
   app.use((error, request, response, next) => {
-    console.error(error);
     const statusCode = [403, 404, 409].includes(error.statusCode)
       ? error.statusCode
       : 500;
+    if (statusCode === 500) console.error(error);
     response.status(statusCode).type("text").send("The request could not be completed.");
   });
 

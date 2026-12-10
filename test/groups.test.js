@@ -188,6 +188,176 @@ test("AC-3 public groups show Join and private groups show Request to Join", asy
   assert.doesNotMatch(html, /action="\/groups\/2\/join"/);
 });
 
+test("AC-3 direct joining a private group is refused", async (t) => {
+  const databasePath = path.join(process.cwd(), "private-group-join-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  t.after(() => {
+    delete process.env.DATABASE_PATH;
+    fs.rmSync(databasePath, { force: true });
+  });
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO users (id, email, password_hash, name)
+    VALUES (2, 'student-two@example.com', ?, 'Student Two')
+  `).run(bcrypt.hashSync("student234", 12));
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity, is_private)
+    VALUES (1, 'Private Group', 'Approval required', 1, 1, 5, 1)
+  `).run();
+  database.close();
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const login = await fetch(`http://127.0.0.1:${port}/login`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "email=student-two%40example.com&password=student234",
+    redirect: "manual",
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+
+  const response = await fetch(`http://127.0.0.1:${port}/groups/1/join`, {
+    method: "POST",
+    headers: { cookie },
+    redirect: "manual",
+  });
+  assert.equal(response.status, 409);
+
+  const verifyDatabase = openDatabase();
+  const membership = verifyDatabase.prepare(`
+    SELECT 1 FROM study_group_members
+    WHERE study_group_id = 1 AND user_id = 2
+  `).get();
+  verifyDatabase.close();
+  assert.equal(membership, undefined);
+});
+
+test("AC-3 joining a public group adds membership and returns to the group list", async (t) => {
+  const databasePath = path.join(process.cwd(), "public-group-join-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  t.after(() => {
+    delete process.env.DATABASE_PATH;
+    fs.rmSync(databasePath, { force: true });
+  });
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO users (id, email, password_hash, name)
+    VALUES (2, 'student-two@example.com', ?, 'Student Two')
+  `).run(bcrypt.hashSync("student234", 12));
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity, is_private)
+    VALUES (1, 'Public Group', 'Open to students', 1, 1, 5, 0)
+  `).run();
+  database.close();
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const login = await fetch(`http://127.0.0.1:${port}/login`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "email=student-two%40example.com&password=student234",
+    redirect: "manual",
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+
+  const response = await fetch(`http://127.0.0.1:${port}/groups/1/join`, {
+    method: "POST",
+    headers: { cookie },
+    redirect: "manual",
+  });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("location"), "/groups");
+
+  const verifyDatabase = openDatabase();
+  const membership = verifyDatabase.prepare(`
+    SELECT 1 FROM study_group_members
+    WHERE study_group_id = 1 AND user_id = 2
+  `).get();
+  verifyDatabase.close();
+  assert.ok(membership);
+});
+
+test("AC-4 joining a full group through HTTP is refused with 409", async (t) => {
+  const databasePath = path.join(process.cwd(), "full-group-route-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  t.after(() => {
+    delete process.env.DATABASE_PATH;
+    fs.rmSync(databasePath, { force: true });
+  });
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO users (id, email, password_hash, name)
+    VALUES (2, 'student-two@example.com', ?, 'Student Two')
+  `).run(bcrypt.hashSync("student234", 12));
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (1, 'Full Group', 'No spots left', 1, 1, 1)
+  `).run();
+  database.prepare(`
+    INSERT INTO study_group_members (study_group_id, user_id)
+    VALUES (1, 1)
+  `).run();
+  database.close();
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const login = await fetch(`http://127.0.0.1:${port}/login`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "email=student-two%40example.com&password=student234",
+    redirect: "manual",
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+
+  const response = await fetch(`http://127.0.0.1:${port}/groups/1/join`, {
+    method: "POST",
+    headers: { cookie },
+    redirect: "manual",
+  });
+  assert.equal(response.status, 409);
+
+  const verifyDatabase = openDatabase();
+  const membership = verifyDatabase.prepare(`
+    SELECT 1 FROM study_group_members
+    WHERE study_group_id = 1 AND user_id = 2
+  `).get();
+  verifyDatabase.close();
+  assert.equal(membership, undefined);
+});
+
 test("AC-4 joining a full group is refused with 409", () => {
   const databasePath = path.join(process.cwd(), "full-group-test.tmp");
   fs.rmSync(databasePath, { force: true });

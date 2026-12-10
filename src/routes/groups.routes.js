@@ -2,6 +2,7 @@ const express = require("express");
 const {
   getStudyGroups,
   getMyGroups,
+  joinGroup,
   leaveGroup,
 } = require("../services/groups.service");
 
@@ -94,6 +95,15 @@ router.get("/my-groups", (request, response, next) => {
   try {
     const userId = request.session.user.id;
     response.type("html").send(myGroupsPage(getMyGroups(userId), userId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/groups/:id/join", (request, response, next) => {
+  try {
+    joinGroup(Number(request.params.id), request.session.user.id);
+    response.redirect(303, "/groups");
   } catch (error) {
     next(error);
   }
