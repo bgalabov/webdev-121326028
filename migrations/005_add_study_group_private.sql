@@ -1,0 +1,1 @@
+ALTER TABLE study_groups ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0;
