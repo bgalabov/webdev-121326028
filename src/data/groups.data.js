@@ -53,4 +53,20 @@ function addStudyGroupMember(studyGroupId, userId) {
   return result.changes === 1;
 }
 
-module.exports = { listStudyGroups, getStudyGroupCapacity, addStudyGroupMember };
+function isStudyGroupMember(studyGroupId, userId) {
+  const database = openDatabase();
+  const membership = database.prepare(`
+    SELECT 1
+    FROM study_group_members
+    WHERE study_group_id = ? AND user_id = ?
+  `).get(studyGroupId, userId);
+  database.close();
+  return Boolean(membership);
+}
+
+module.exports = {
+  listStudyGroups,
+  getStudyGroupCapacity,
+  addStudyGroupMember,
+  isStudyGroupMember,
+};

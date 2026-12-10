@@ -127,6 +127,48 @@ test("AC-4 joining a full group is refused with 409", () => {
   fs.rmSync(databasePath, { force: true });
 });
 
+test("AC-7 joining a group already joined is refused with 409", () => {
+  const databasePath = path.join(process.cwd(), "existing-member-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO users (id, email, password_hash, name)
+    VALUES (2, 'member@example.com', ?, 'Existing Member')
+  `).run(bcrypt.hashSync("member123", 12));
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (1, 'Existing Member Group', 'Already joined', 1, 1, 5)
+  `).run();
+  database.prepare(`
+    INSERT INTO study_group_members (study_group_id, user_id)
+    VALUES (1, 2)
+  `).run();
+  database.close();
+
+  assert.throws(
+    () => joinGroup(1, 2),
+    (error) => error.statusCode === 409,
+  );
+
+  const verifyDatabase = openDatabase();
+  const count = verifyDatabase.prepare(`
+    SELECT COUNT(*) AS count FROM study_group_members
+    WHERE study_group_id = 1 AND user_id = 2
+  `).get().count;
+  verifyDatabase.close();
+  assert.equal(count, 1);
+
+  delete process.env.DATABASE_PATH;
+  fs.rmSync(databasePath, { force: true });
+});
+
 test("AC-6 deleting a study group removes it from the list", () => {
   const databasePath = path.join(process.cwd(), "delete-group-test.tmp");
   fs.rmSync(databasePath, { force: true });

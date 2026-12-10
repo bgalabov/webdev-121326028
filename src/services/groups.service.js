@@ -2,6 +2,7 @@ const {
   listStudyGroups,
   getStudyGroupCapacity,
   addStudyGroupMember,
+  isStudyGroupMember,
 } = require("../data/groups.data");
 
 function getStudyGroups() {
@@ -10,15 +11,21 @@ function getStudyGroups() {
 
 function joinGroup(studyGroupId, userId) {
   const group = getStudyGroupCapacity(studyGroupId);
-  if (group && group.member_count >= group.capacity) {
-    const error = new Error("Study group is full.");
+  if (!group) {
+    const error = new Error("Study group not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (isStudyGroupMember(studyGroupId, userId)) {
+    const error = new Error("Student is already a member of this study group.");
     error.statusCode = 409;
     throw error;
   }
 
-  if (!group) {
-    const error = new Error("Study group not found.");
-    error.statusCode = 404;
+  if (group.member_count >= group.capacity) {
+    const error = new Error("Study group is full.");
+    error.statusCode = 409;
     throw error;
   }
 
