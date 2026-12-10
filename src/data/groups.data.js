@@ -58,6 +58,36 @@ function listMyStudyGroups(userId) {
   return groups;
 }
 
+function findStudyGroupDetails(studyGroupId) {
+  const database = openDatabase();
+  const group = database.prepare(`
+    SELECT
+      study_groups.id,
+      study_groups.name,
+      study_groups.description,
+      study_groups.owner_id,
+      users.name AS owner_name,
+      study_groups.capacity,
+      study_groups.is_private,
+      COUNT(study_group_members.user_id) AS member_count
+    FROM study_groups
+    JOIN users ON users.id = study_groups.owner_id
+    LEFT JOIN study_group_members
+      ON study_group_members.study_group_id = study_groups.id
+    WHERE study_groups.id = ?
+    GROUP BY
+      study_groups.id,
+      study_groups.name,
+      study_groups.description,
+      study_groups.owner_id,
+      users.name,
+      study_groups.capacity,
+      study_groups.is_private
+  `).get(studyGroupId);
+  database.close();
+  return group;
+}
+
 function getStudyGroupCapacity(studyGroupId) {
   const database = openDatabase();
   const group = database.prepare(`
@@ -110,6 +140,7 @@ function removeStudyGroupMember(studyGroupId, userId) {
 module.exports = {
   listStudyGroups,
   listMyStudyGroups,
+  findStudyGroupDetails,
   getStudyGroupCapacity,
   addStudyGroupMember,
   isStudyGroupMember,

@@ -1,6 +1,7 @@
 const {
   listStudyGroups,
   listMyStudyGroups,
+  findStudyGroupDetails,
   getStudyGroupCapacity,
   addStudyGroupMember,
   isStudyGroupMember,
@@ -13,6 +14,23 @@ function getStudyGroups() {
 
 function getMyGroups(userId) {
   return listMyStudyGroups(userId);
+}
+
+function getGroupDetails(studyGroupId, userId) {
+  const group = findStudyGroupDetails(studyGroupId);
+  if (!group) {
+    const error = new Error("Study group not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (group.owner_id !== userId && !isStudyGroupMember(studyGroupId, userId)) {
+    const error = new Error("You are not a member of this study group.");
+    error.statusCode = 403;
+    throw error;
+  }
+
+  return group;
 }
 
 function joinGroup(studyGroupId, userId) {
@@ -61,4 +79,10 @@ function leaveGroup(studyGroupId, userId) {
   removeStudyGroupMember(studyGroupId, userId);
 }
 
-module.exports = { getStudyGroups, getMyGroups, joinGroup, leaveGroup };
+module.exports = {
+  getStudyGroups,
+  getMyGroups,
+  getGroupDetails,
+  joinGroup,
+  leaveGroup,
+};

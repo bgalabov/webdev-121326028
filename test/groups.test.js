@@ -8,6 +8,7 @@ const { openDatabase, migrate } = require("../src/data/database");
 const {
   getStudyGroups,
   getMyGroups,
+  getGroupDetails,
   joinGroup,
   leaveGroup,
 } = require("../src/services/groups.service");
@@ -318,6 +319,36 @@ test("AC-12 signed-in member sees owned and joined groups", () => {
     group.name && group.description && group.owner_name &&
     Number.isInteger(group.member_count) && group.capacity,
   ));
+
+  delete process.env.DATABASE_PATH;
+  fs.rmSync(databasePath, { force: true });
+});
+
+test("AC-13 non-member cannot access study group details", () => {
+  const databasePath = path.join(process.cwd(), "group-details-auth-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO users (id, email, password_hash, name)
+    VALUES (2, 'visitor@example.com', ?, 'Non-member')
+  `).run(bcrypt.hashSync("visitor123", 12));
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (1, 'Private Details', 'Members only', 1, 1, 5)
+  `).run();
+  database.close();
+
+  assert.throws(
+    () => getGroupDetails(1, 2),
+    (error) => error.statusCode === 403,
+  );
 
   delete process.env.DATABASE_PATH;
   fs.rmSync(databasePath, { force: true });
