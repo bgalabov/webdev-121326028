@@ -91,6 +91,56 @@ test("AC-5 signed-in member can see four seeded study groups", async (t) => {
   }
 });
 
+test("AC-2 signed-in member sees groups with their details", async (t) => {
+  const databasePath = path.join(process.cwd(), "groups-list-details-test.tmp");
+  fs.rmSync(databasePath, { force: true });
+  prepareDatabase(databasePath);
+
+  t.after(() => {
+    delete process.env.DATABASE_PATH;
+    fs.rmSync(databasePath, { force: true });
+  });
+
+  const database = openDatabase();
+  database.prepare(`
+    INSERT INTO courses (id, course_name, description)
+    VALUES (1, 'Web Development', 'Course description')
+  `).run();
+  database.prepare(`
+    INSERT INTO study_groups
+      (id, name, description, course_id, owner_id, capacity)
+    VALUES (1, 'Frontend Study Group', 'Practice frontend skills', 1, 1, 6)
+  `).run();
+  database.prepare(`
+    INSERT INTO study_group_members (study_group_id, user_id)
+    VALUES (1, 1)
+  `).run();
+  database.close();
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const login = await fetch(`http://127.0.0.1:${port}/login`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "email=student%40example.com&password=student123",
+    redirect: "manual",
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+
+  const response = await fetch(`http://127.0.0.1:${port}/groups`, {
+    headers: { cookie },
+  });
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /Frontend Study Group/);
+  assert.match(html, /Practice frontend skills/);
+  assert.match(html, /Owner: Seed Student/);
+  assert.match(html, /1 \/ 6 members/);
+});
+
 test("AC-4 joining a full group is refused with 409", () => {
   const databasePath = path.join(process.cwd(), "full-group-test.tmp");
   fs.rmSync(databasePath, { force: true });
@@ -490,6 +540,20 @@ test("AC-16 leaving a group deletes the student's membership", async (t) => {
   `).get();
   verifyDatabase.close();
   assert.equal(membership, undefined);
+});
+
+test("AC-17 visitor opening my groups is redirected to sign in", async (t) => {
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+
+  const response = await fetch(`http://127.0.0.1:${port}/my-groups`, {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get("location"), "/login");
 });
 
 test("AC-13 non-member cannot access study group details", () => {
